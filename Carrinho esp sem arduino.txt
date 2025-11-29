@@ -1,0 +1,385 @@
+// Protótipo idealizado pelo professor Wagner Szpak.
+// Aperfeiçoado pelo Prof: Tigas.
+// Nessa versão não é necessário o uso de um Arduino,
+// o controle da ponte H é realizado apenas com o ESP01.
+
+#include <ESP8266WiFi.h>
+#include <ESP8266WebServer.h>
+
+// --- Início do Código HTML ---
+String pagina = R"===(
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <title>Controle Robô Wireless</title>
+    <style>
+        body {
+            background-color: #000000;
+            color: #E0E0E0;
+            text-align: center;
+            font-family: monospace;
+            margin: 0;
+            padding: 0;
+            overflow: hidden; /* Evita barras de rolagem */
+        }
+
+        #glitch-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -2; /* Fica atrás de tudo */
+        }
+        
+        #vignette {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: -1;
+            background: radial-gradient(circle, rgba(0,0,0,0) 60%, rgba(0,0,0,1) 100%);
+        }
+
+        #content-wrapper {
+            position: relative;
+            z-index: 1;
+            padding: 10px;
+        }
+
+        .prevent-select {
+            -webkit-user-select: none; /* Safari */
+            -ms-user-select: none; /* IE 10 and IE 11 */
+            user-select: none; /* Standard syntax */
+        }       
+
+        .text-box {
+            background-color: rgba(0, 0, 0, 0.6);
+            padding: 5px 15px;
+            border-radius: 8px;
+            display: inline-block;
+            margin-bottom: 5px;
+        }
+
+        .joystick-table {
+            width: 100%;
+            height: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            margin: 20px auto;
+        }
+
+        .joystick-cell {
+            width: 33.33%;
+            text-align: center;
+            vertical-align: middle;
+        }
+
+        .joystick-button {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            font-size: 24px;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.2s;
+            display: inline-block;
+            color: #ffffff;
+            border: 4px solid #61dca3;
+        }
+
+        /* Cores inspiradas no glitch effect */
+        #botao1 { background-color: #2b4539; } /* Frente */
+        #botao2 { background-color: #1e3a2a; } /* Esquerda */
+        #botao3 { background-color: #1e3a2a; } /* Direita */
+        #botao4 { background-color: #2b4539; } /* Trás */
+
+        #botao1:active, #botao2:active, #botao3:active, #botao4:active {
+            background-color: #61dca3;
+            color: #000000;
+            transform: translateY(2px);
+        }
+
+        #emoji-robô {
+            font-size: 80px;
+            color: #61dca3;
+        }
+
+        footer {
+            text-align: center; 
+            font-size: 0.8em; 
+            color: #a0a0a0;
+            position: fixed;
+            bottom: 10px;
+            width: 100%;
+            left: 0;
+        }
+        footer .text-box {
+            padding: 10px 15px;
+        }
+    </style>
+</head>
+<body unselectable="on" class="prevent-select">
+    <canvas id="glitch-canvas"></canvas>
+    <div id="vignette"></div>
+
+    <div id="content-wrapper">
+        <h2 class="prevent-select text-box">&#129302; ROBÓTICA PARANÁ &#129302;</h2><br>
+        <h2 class="prevent-select text-box">&#x1F3AE; Robô Wireless v2.2 &#128246;</h2>
+
+        <table class="joystick-table">
+            <tr>
+                <td class="joystick-cell"></td>
+                <td class="joystick-cell"><button class="prevent-select joystick-button" id="botao1">&#9650;</button></td>
+                <td class="joystick-cell"></td>
+            </tr>
+            <tr>
+                <td class="joystick-cell"><button class="prevent-select joystick-button" id="botao2">&#9664;</button></td>
+                <td class="joystick-cell"><div id="emoji-robô" class="prevent-select">&#129302;</div></td>
+                <td class="joystick-cell"><button class="prevent-select joystick-button" id="botao3">&#9654;</button></td>
+            </tr>
+            <tr>
+                <td class="joystick-cell"></td>
+                <td class="joystick-cell"><button class="prevent-select joystick-button" id="botao4">&#9660;</button></td>
+                <td class="joystick-cell"></td>
+            </tr>
+        </table>
+    </div>
+    
+    <footer>
+        <div class="text-box">
+            <p style="margin:0; padding:0;">Projeto desenvolvido com inspiração e contribuição do Prof. Wagner Szpak</p>
+            <p style="margin:5px 0 0 0; padding:0;">Aperfeiçoado pelo Prof: Tigas</p>
+        </div>
+    </footer>
+
+<script>
+    // --- Script do Joystick ---
+    const botao1 = document.getElementById('botao1');
+    const botao2 = document.getElementById('botao2');
+    const botao3 = document.getElementById('botao3');
+    const botao4 = document.getElementById('botao4');
+
+    let intervalID = null;
+    let botaoAtivo = null;
+
+    function iniciarAcao(comando) {
+        if (botaoAtivo === null) {
+            botaoAtivo = comando;
+            intervalID = setInterval(() => {
+                fetch('/pressionado', { method: 'POST', body: comando });
+            }, 100);
+        }
+    }
+
+    function pararAcao() {
+        if (botaoAtivo !== null) {
+            clearInterval(intervalID);
+            fetch('/pressionado', { method: 'POST', body: '0' });
+            botaoAtivo = null;
+        }
+    }
+
+    // Usando mousedown/touchstart e mouseup/touchend para compatibilidade
+    ['mousedown', 'touchstart'].forEach(evt => {
+        botao1.addEventListener(evt, (e) => { e.preventDefault(); iniciarAcao('1'); });
+        botao2.addEventListener(evt, (e) => { e.preventDefault(); iniciarAcao('2'); });
+        botao3.addEventListener(evt, (e) => { e.preventDefault(); iniciarAcao('3'); });
+        botao4.addEventListener(evt, (e) => { e.preventDefault(); iniciarAcao('4'); });
+    });
+
+    ['mouseup', 'touchend', 'mouseleave'].forEach(evt => {
+        document.body.addEventListener(evt, pararAcao);
+    });
+</script>
+
+<script>
+    // --- Script do Fundo Animado (Letter Glitch) ---
+    document.addEventListener('DOMContentLoaded', () => {
+        const canvas = document.getElementById('glitch-canvas');
+        if (!canvas) return;
+
+        const ctx = canvas.getContext('2d');
+        const glitchColors = ['#2b4539', '#61dca3', '#61b3dc'];
+        const glitchSpeed = 50;
+
+        const fontSize = 16;
+        const charWidth = 10;
+        const charHeight = 20;
+
+        const lettersAndSymbols = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ!@#$&*()-=_+[]{}<>,0123456789'.split('');
+        
+        let grid = { columns: 0, rows: 0 };
+        let letters = [];
+        let animationFrameId;
+
+        const getRandomChar = () => lettersAndSymbols[Math.floor(Math.random() * lettersAndSymbols.length)];
+        const getRandomColor = () => glitchColors[Math.floor(Math.random() * glitchColors.length)];
+
+        function resizeCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = window.innerWidth * dpr;
+            canvas.height = window.innerHeight * dpr;
+            canvas.style.width = `${window.innerWidth}px`;
+            canvas.style.height = `${window.innerHeight}px`;
+            ctx.scale(dpr, dpr);
+
+            grid.columns = Math.ceil(window.innerWidth / charWidth);
+            grid.rows = Math.ceil(window.innerHeight / charHeight);
+            
+            letters = Array.from({ length: grid.columns * grid.rows }, () => ({
+                char: getRandomChar(),
+                color: getRandomColor(),
+            }));
+        }
+
+        function drawLetters() {
+            ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+            ctx.font = `${fontSize}px monospace`;
+            ctx.textBaseline = 'top';
+
+            letters.forEach((letter, index) => {
+                const x = (index % grid.columns) * charWidth;
+                const y = Math.floor(index / grid.columns) * charHeight;
+                ctx.fillStyle = letter.color;
+                ctx.fillText(letter.char, x, y);
+            });
+        }
+        
+        let lastGlitchTime = 0;
+        function animate(timestamp) {
+            if (timestamp - lastGlitchTime >= glitchSpeed) {
+                const updateCount = Math.max(1, Math.floor(letters.length * 0.05));
+                for (let i = 0; i < updateCount; i++) {
+                    const index = Math.floor(Math.random() * letters.length);
+                    if (letters[index]) {
+                        letters[index].char = getRandomChar();
+                        letters[index].color = getRandomColor();
+                    }
+                }
+                drawLetters();
+                lastGlitchTime = timestamp;
+            }
+            animationFrameId = requestAnimationFrame(animate);
+        }
+
+        window.addEventListener('resize', () => {
+            cancelAnimationFrame(animationFrameId);
+            resizeCanvas();
+            animate(0);
+        });
+
+        resizeCanvas();
+        animate(0);
+    });
+</script>
+
+</body>
+</html>
+)===";
+// --- Fim do Código HTML ---
+
+
+const char *nome_da_rede = "Caresp01"; // Nome da rede Wi-Fi que o robô vai criar
+const char *senha = "12345678";   // Senha da rede Wi-Fi
+
+// Pinos da ponte H
+const int motorDireitaFrente = 3;   // GPIO3 (RX)
+const int motorDireitaTras = 0;     // GPIO0 
+const int motorEsquerdaFrente = 2;  // GPIO2 
+const int motorEsquerdaTras = 1;    // GPIO1 (TX)
+
+ESP8266WebServer servidor(80);
+
+void setup() {
+  // Configurar pinos dos motores como saída
+  pinMode(motorDireitaFrente, OUTPUT);
+  pinMode(motorDireitaTras, OUTPUT);
+  pinMode(motorEsquerdaFrente, OUTPUT);
+  pinMode(motorEsquerdaTras, OUTPUT);
+
+  // Inicializar motores parados para garantir estado inicial LOW
+  parar();
+  
+  // Configurar rede Wi-Fi como Access Point
+  WiFi.softAP(nome_da_rede, senha);
+
+  // Rota para a página principal
+  servidor.on("/", []() {
+    servidor.send(200, "text/html", pagina);
+  });
+
+  // Rota para o comando recebido
+  servidor.on("/pressionado", HTTP_POST, []() {
+    String estado = servidor.arg("plain");  // Recebe o dado no corpo da requisição
+    char comando = estado.charAt(0);        // Pega o primeiro caractere da string
+
+    switch (comando) {
+      case '1':
+        frente();
+        break;
+      case '2':
+        virarEsquerda();
+        break;
+      case '3':
+        virarDireita();
+        break;
+      case '4':
+        tras();
+        break;
+      case '0':
+        parar();
+        break;
+      default:
+        parar();  // Comando inválido, para os motores
+        break;
+    }
+
+    servidor.send(200, "text/plain", "OK");
+  });
+
+  servidor.begin();
+}
+
+void loop() {
+  servidor.handleClient();
+}
+
+// Funções de controle dos motores
+void frente() {
+  digitalWrite(motorDireitaFrente, HIGH);
+  digitalWrite(motorDireitaTras, LOW);
+  digitalWrite(motorEsquerdaFrente, HIGH);
+  digitalWrite(motorEsquerdaTras, LOW);
+}
+
+void tras() {
+  digitalWrite(motorDireitaFrente, LOW);
+  digitalWrite(motorDireitaTras, HIGH);
+  digitalWrite(motorEsquerdaFrente, LOW);
+  digitalWrite(motorEsquerdaTras, HIGH);
+}
+
+void parar() {
+  digitalWrite(motorDireitaFrente, LOW);
+  digitalWrite(motorDireitaTras, LOW);
+  digitalWrite(motorEsquerdaFrente, LOW);
+  digitalWrite(motorEsquerdaTras, LOW);
+}
+
+void virarDireita() {
+  digitalWrite(motorDireitaFrente, LOW);
+  digitalWrite(motorDireitaTras, HIGH);
+  digitalWrite(motorEsquerdaFrente, HIGH);
+  digitalWrite(motorEsquerdaTras, LOW);
+}
+
+void virarEsquerda() {
+  digitalWrite(motorDireitaFrente, HIGH);
+  digitalWrite(motorDireitaTras, LOW);
+  digitalWrite(motorEsquerdaFrente, LOW);
+  digitalWrite(motorEsquerdaTras, HIGH);
+}

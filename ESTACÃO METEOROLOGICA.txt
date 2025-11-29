@@ -1,0 +1,94 @@
+#include <ESP8266WiFi.h>
+#include <WiFiClient.h>
+#include <ESP8266WebServer.h>
+#include "DHT.h"
+
+#define Modelo DHT11
+
+const char *nome_da_rede = "METEOROLOGICA";
+const char *senha = "12345678";
+
+ESP8266WebServer servidor(80);
+
+uint8_t Pino_Sensor = 2;
+DHT dht(Pino_Sensor, Modelo);
+
+float Temp;
+float Umid;
+
+void setup() {
+  pinMode(Pino_Sensor, INPUT);
+  dht.begin();
+  WiFi.softAP(nome_da_rede, senha);
+  delay(1000);
+  Serial.begin(115200);
+  Serial.println("Endereço IP:");
+  Serial.println(WiFi.softAPIP());
+  servidor.on("/", Pagina_Requisitada);
+  servidor.onNotFound(Pagina_Inexistente);
+  servidor.begin();
+}
+
+void loop() {
+  servidor.handleClient();
+}
+
+void Pagina_Requisitada() {
+  Temp = dht.readTemperature();
+  Umid = dht.readHumidity();
+  if (isnan(Temp) || isnan(Umid)) {
+    Serial.println("Falha ao ler dados do sensor DHT!");
+    Temp = 0;
+    Umid = 0;
+  }
+  servidor.send(200, "text/html", Monta_HTML(Temp, Umid));
+}
+
+void Pagina_Inexistente() {
+  servidor.send(404, "text/html", "<H1><!DOCTYPE html><html>P&aacute;gina n&atilde;o encontrada</H1></html>");
+}
+
+String Monta_HTML(float temp, float umid) {
+  String ptr = "";
+  ptr += "<!DOCTYPE html><html>\n";
+  ptr += "<head><meta charset=\"UTF-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, user-scalable=no\">\n";
+  ptr += "<title>PROFESSOR THIAGO ROBÓTICA</title>\n";
+  ptr += "<style>html { font-family: Helvetica; display: inline-block; margin: 0px auto; text-align: center;}\n";
+  ptr += "body{margin-top: 50px; background: #009541;} h1 {color: #444444;margin: 50px auto 30px;}\n";
+  ptr += "p {font-size: 24px;color: #444444;margin-bottom: 10px;}</style>\n";
+  ptr += "<script>\n";
+  ptr += "function atualizarHora() {\n";
+  ptr += "var data = new Date();\n";
+  ptr += "var dia = data.getDate();\n";
+  ptr += "var mes = data.getMonth() + 1;\n";
+  ptr += "var ano = data.getFullYear();\n";
+  ptr += "var hora = data.getHours();\n";
+  ptr += "var minutos = data.getMinutes();\n";
+  ptr += "var segundos = data.getSeconds();\n";
+  ptr += "dia = dia < 10 ? '0' + dia : dia;\n";
+  ptr += "mes = mes < 10 ? '0' + mes : mes;\n";
+  ptr += "hora = hora < 10 ? '0' + hora : hora;\n";
+  ptr += "minutos = minutos < 10 ? '0' + minutos : minutos;\n";
+  ptr += "segundos = segundos < 10 ? '0' + segundos : segundos;\n";
+  ptr += "document.getElementById('data-hora-atual').innerHTML = dia + '/' + mes + '/' + ano + ' ' + hora + \":\" + minutos + \":\" + segundos;\n";
+  ptr += "}\n";
+  ptr += "setInterval(atualizarHora, 1000);\n";
+  ptr += "window.onload = atualizarHora;\n";
+  ptr += "</script>\n";
+  ptr += "</head>\n";
+  ptr += "<body>\n";
+  ptr += "<div id=\"webpage\">\n";
+  ptr += "<h1>PROFESSOR THIAGO ROBÓTICA</h1>\n";
+  ptr += "<h2>⛈️ Esta&ccedil;&atilde;o Meteorol&oacute;gica ⛈️</h2>\n";
+  ptr += "<p>&#127777; Temperatura: ";
+  ptr += String(temp, 1);
+  ptr += "°C</p>";
+  ptr += "<p>&#x1F4A7; Umidade: ";
+  ptr += String(umid, 0);
+  ptr += "%</p>";
+  ptr += "<p id=\"data-hora-atual\"></p>\n";
+  ptr += "</div>\n";
+  ptr += "</body>\n";
+  ptr += "</html>\n";
+  return ptr;
+}

@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora por Professor Thiago</title>
+    <style>
+        /* Estilos para centralizar a calculadora e definir a imagem de fundo */
+        body {
+            background-image: url('https://as2.ftcdn.net/v2/jpg/05/50/95/87/1000_F_550958748_OeGcRonEUNoVhd0wjd9zSEMhLFIGO9Bt.jpg'); /* Nova imagem de fundo */
+            background-size: cover;
+            background-position: center;
+            height: 100vh;
+            margin: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            font-family: Arial, sans-serif;
+            color: white;
+        }
+
+        /* Estilos para a barra de título */
+        h1 {
+            margin-bottom: 20px;
+            position: relative;
+            font-size: 2em;
+            text-align: center;
+            /* Adicionando efeito de neon */
+            color: #fff;
+            text-shadow: 0 0 10px #fff, 0 0 20px #fff, 0 0 30px #e60073, 0 0 40px #e60073, 0 0 50px #e60073, 0 0 60px #e60073, 0 0 70px #e60073;
+            animation: neon-glow 1.5s infinite alternate;
+        }
+
+        /* Estilos para a hora e data */
+        #datetime {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            font-size: 14px;
+            /* Adicionando efeito de neon */
+            color: #fff;
+            text-shadow: 0 0 5px #fff, 0 0 10px #fff, 0 0 15px #e60073, 0 0 20px #e60073, 0 0 25px #e60073, 0 0 30px #e60073, 0 0 35px #e60073;
+            animation: neon-glow 1.5s infinite alternate;
+        }
+
+        /* Estilos para a tabela da calculadora */
+        table {
+            border-collapse: collapse;
+            width: 300px;
+            text-align: center;
+            /* Adicionando sombra à tabela */
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+        }
+
+        /* Estilos para os botões da calculadora */
+        input {
+            width: 50px;
+            height: 50px;
+            font-size: 18px;
+            /* Adicionando efeito de neon aos botões */
+            background-color: #333;
+            color: #fff;
+            border: 2px solid #fff;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+            margin: 5px;
+            border-radius: 5px;
+        }
+
+        /* Estilos para o player de áudio */
+        audio {
+            width: 100%;
+            margin-top: 20px;
+            /* Adicionando efeito de neon ao player de áudio */
+            background-color: #333;
+            color: #fff;
+            border: 2px solid #fff;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+            border-radius: 5px;
+        }
+
+        /* Animação para o efeito de neon */
+        @keyframes neon-glow {
+            to {
+                color: #e60073;
+                text-shadow: 0 0 5px #fff, 0 0 10px #fff, 0 0 15px #e60073, 0 0 20px #e60073, 0 0 25px #e60073, 0 0 30px #e60073, 0 0 35px #e60073;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Hora e data em tempo real -->
+    <div id="datetime"></div>
+
+    <!-- Título da calculadora -->
+    <h1>Calculadora por Professor Thiago</h1>
+
+    <!-- Tabela que contém a área de exibição e os botões -->
+    <table>
+        <!-- Linha para a área de exibição -->
+        <tr>
+            <!-- Caixa de texto desabilitada para exibir os números e resultados -->
+            <td><input type="text" id="display" disabled></td>
+        </tr>
+        <!-- Linhas para os botões numéricos e operadores -->
+        <tr>
+            <!-- Botões para os números de 1 a 3 e o operador de divisão -->
+            <td><input type="button" value="1" onclick="addToDisplay('1')"></td>
+            <td><input type="button" value="2" onclick="addToDisplay('2')"></td>
+            <td><input type="button" value="3" onclick="addToDisplay('3')"></td>
+            <td><input type="button" value="/" onclick="addToDisplay('/')"></td>
+        </tr>
+        <tr>
+            <!-- Botões para os números de 4 a 6 e o operador de subtração -->
+            <td><input type="button" value="4" onclick="addToDisplay('4')"></td>
+            <td><input type="button" value="5" onclick="addToDisplay('5')"></td>
+            <td><input type="button" value="6" onclick="addToDisplay('6')"></td>
+            <td><input type="button" value="-" onclick="addToDisplay('-')"></td>
+        </tr>
+        <tr>
+            <!-- Botões para os números de 7 a 9 e o operador de adição -->
+            <td><input type="button" value="7" onclick="addToDisplay('7')"></td>
+            <td><input type="button" value="8" onclick="addToDisplay('8')"></td>
+            <td><input type="button" value="9" onclick="addToDisplay('9')"></td>
+            <td><input type="button" value="+" onclick="addToDisplay('+')"></td>
+        </tr>
+        <!-- Linha para os botões 0, ponto decimal, igual e limpar -->
+        <tr>
+            <!-- Botões para o número 0, ponto decimal, calcular e limpar -->
+            <td><input type="button" value="0" onclick="addToDisplay('0')"></td>
+            <td><input type="button" value="." onclick="addToDisplay('.')"></td>
+            <td><input type="button" value="=" onclick="calculateResult()"></td>
+            <td><input type="button" value="C" onclick="clearDisplay()"></td>
+        </tr>
+        <!-- Linha para o botão de multiplicação -->
+        <tr>
+            <td colspan="4"><input type="button" value="*" onclick="addToDisplay('*')"></td>
+        </tr>
+    </table>
+
+    <!-- Player de áudio para a música clássica de Mozart -->
+    <audio id="audioPlayer" controls>
+        <source src="https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" type="audio/mpeg">
+        Seu navegador não suporta a tag de áudio.
+    </audio>
+
+    <!-- Script JavaScript para a lógica da calculadora e atualização da hora e data -->
+    <script>
+        // Função para adicionar valores à área de exibição
+        function addToDisplay(value) {
+            document.getElementById('display').value += value;
+        }
+
+        // Função para calcular e exibir o resultado
+        function calculateResult() {
+            var displayValue = document.getElementById('display').value;
+            var result = eval(displayValue);
+            document.getElementById('display').value = result;
+        }
+
+        // Função para limpar a área de exibição
+        function clearDisplay() {
+            document.getElementById('display').value = '';
+        }
+
+        // Função para atualizar a hora e a data em tempo real
+        function updateDateTime() {
+            var now = new Date();
+            var datetimeElement = document.getElementById('datetime');
+            var hours = now.getHours().toString().padStart(2, '0');
+            var minutes = now.getMinutes().toString().padStart(2, '0');
+            var seconds = now.getSeconds().toString().padStart(2, '0');
+            var day = now.getDate().toString().padStart(2, '0');
+            var month = (now.getMonth() + 1).toString().padStart(2, '0');
+            var year = now.getFullYear();
+            var datetimeString = hours + ':' + minutes + ':' + seconds + ' - ' + day + '/' + month + '/' + year;
+            datetimeElement.textContent = datetimeString;
+        }
+
+        // Atualizar a hora e a data a cada segundo
+        setInterval(updateDateTime, 1000);
+
+        // Inicializar a hora e a data
+        updateDateTime();
+    </script>
+
+</body>
+</html>

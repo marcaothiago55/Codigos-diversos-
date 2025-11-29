@@ -1,0 +1,96 @@
+#include "U8glib.h"
+#include <DHT.h>
+
+U8GLIB_SSD1306_128X64 u8g(U8G_I2C_OPT_NONE);
+#define pino_DHT A0
+#define DHTTYPE DHT11
+DHT dht(pino_DHT, DHTTYPE);
+int temperatura;
+int umidade;
+bool mostrarTemperatura = true; // Variável para alternar entre mostrar temperatura e umidade
+unsigned long previousMillis = 0;
+const long interval = 10000;
+
+const int ledAzulPin = 9;
+const int ledVermelhoPin = 10;
+const int buzzerPin = 11;
+
+void controlarLeds() {
+  if (mostrarTemperatura) {
+    digitalWrite(ledAzulPin, LOW);
+    digitalWrite(ledVermelhoPin, HIGH);
+  } else {
+    digitalWrite(ledAzulPin, HIGH);
+    digitalWrite(ledVermelhoPin, LOW);
+  }
+}
+
+void controlarBuzzer(int novaTemperatura, int temperaturaAnterior) {
+  if (novaTemperatura > temperaturaAnterior) {
+    tone(buzzerPin, 1000);  // Som agudo para subida de temperatura
+    delay(200);
+    noTone(buzzerPin);
+  } else if (novaTemperatura < temperaturaAnterior) {
+    tone(buzzerPin, 500);  // Som grave para descida de temperatura
+    delay(200);
+    noTone(buzzerPin);
+  }
+}
+
+void draw() {
+  u8g.setColorIndex(1);
+
+  if (mostrarTemperatura) {
+    u8g.setFont(u8g_font_fub20);
+    u8g.setPrintPos(40, 50);
+    u8g.print(temperatura);
+    u8g.drawCircle(73, 33, 3);
+    u8g.drawStr(77, 50, "C");
+    
+    // Mensagem na parte inferior da tela quando mostrando a temperatura
+    u8g.setFont(u8g_font_6x10);
+    u8g.setPrintPos(5, 63);
+    u8g.print("Temperatura");
+  } else {
+    u8g.setFont(u8g_font_fub20);
+    u8g.setPrintPos(40, 50);
+    u8g.print(umidade);
+    u8g.drawStr(77, 50, "%");
+    
+    // Mensagem na parte inferior da tela quando mostrando a umidade
+    u8g.setFont(u8g_font_6x10);
+    u8g.setPrintPos(5, 63);
+    u8g.print("Umidade");
+  }
+}
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(ledAzulPin, OUTPUT);
+  pinMode(ledVermelhoPin, OUTPUT);
+  pinMode(buzzerPin, OUTPUT);
+  dht.begin();
+}
+
+void loop() {
+  unsigned long currentMillis = millis();
+  if (currentMillis - previousMillis >= interval) {
+    int temperaturaAnterior = temperatura;
+    temperatura = dht.readTemperature();
+    umidade = dht.readHumidity();
+    previousMillis = currentMillis;
+
+    // Controlar LEDs
+    controlarLeds();
+    controlarBuzzer(temperatura, temperaturaAnterior);
+
+    // Alternar entre mostrar temperatura e umidade
+    mostrarTemperatura = !mostrarTemperatura;
+  }
+
+  u8g.firstPage();
+  do {
+    draw();
+  } while (u8g.nextPage());
+  delay(10); // Reduzindo o atraso para aumentar a velocidade de atualização
+}

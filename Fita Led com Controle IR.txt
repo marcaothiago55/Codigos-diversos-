@@ -1,0 +1,177 @@
+#include <Adafruit_NeoPixel.h>
+#include <IRremote.h>
+
+#define LED_PIN 10
+#define NUM_LEDS 300
+#define Pino_receptor 7
+
+Adafruit_NeoPixel strip = Adafruit_NeoPixel(NUM_LEDS, LED_PIN, NEO_GRB + NEO_KHZ800);
+
+// Declaração dos códigos hexadecimais dos botões do controle remoto
+unsigned long ultimoCodigo = 0; // Armazena o último código recebido
+bool ultimoEstado = false; // Estado do último comando (ligado ou desligado)
+bool animacaoAtiva = true; // Controla se as animações devem continuar
+
+unsigned long tecla_reset = 0xF20DFF00;
+unsigned long tecla_0 = 0xE619FF00;
+unsigned long tecla_1 = 0xBA45FF00;
+unsigned long tecla_2 = 0xB946FF00;
+unsigned long tecla_3 = 0xB847FF00;
+unsigned long tecla_4 = 0xBB44FF00;
+unsigned long tecla_5 = 0xBF40FF00;
+unsigned long tecla_6 = 0xBC43FF00;
+unsigned long tecla_7 = 0xF807FF00;
+unsigned long tecla_8 = 0xEA15FF00;
+unsigned long tecla_9 = 0xF609FF00;
+unsigned long tecla_cima = 0xE718FF00;
+unsigned long tecla_baixo = 0xAD52FF00;
+unsigned long tecla_ok = 0xE31CFF00;
+unsigned long tecla_esquerda = 0xF708FF00;
+unsigned long tecla_direita = 0xA55AFF00;
+
+void setup() {
+  strip.begin();
+  strip.show(); // Inicializa todos os pixels desligados
+  IrReceiver.begin(Pino_receptor);
+}
+
+void loop() {
+  if (IrReceiver.decode()) {
+    unsigned long valorRecebido = IrReceiver.decodedIRData.decodedRawData;
+
+    if (valorRecebido == tecla_reset || valorRecebido == tecla_cima ||
+        valorRecebido == tecla_baixo || valorRecebido == tecla_ok ||
+        valorRecebido == tecla_esquerda || valorRecebido == tecla_direita) {
+      handleSpecialEffects(valorRecebido);
+    } else {
+      if (valorRecebido == ultimoCodigo && ultimoEstado) {
+        setColor(0, 0, 0); // Desliga a fita de LEDs
+        ultimoEstado = false;
+      } else {
+        handleColorChange(valorRecebido);
+        ultimoEstado = true;
+      }
+      ultimoCodigo = valorRecebido;
+    }
+
+    strip.show();
+    IrReceiver.resume();
+  }
+}
+
+void handleSpecialEffects(unsigned long code) {
+  switch(code) {
+    case 0xF20DFF00: setColor(0, 0, 0); break; // Reset
+    case 0xE718FF00: rainbowCycle(5); break; // Arco-íris
+    case 0xAD52FF00: alternateColors(255, 0, 0, 0, 0, 255, 100); break; // Alternar cores
+    case 0xE31CFF00: pulsatingColor(255, 0, 0); break; // Pulsação como batimento cardíaco
+    case 0xF708FF00: animateLeft(); break; // Animação para a esquerda
+    case 0xA55AFF00: animateRight(); break; // Animação para a direita
+  }
+}
+
+void handleColorChange(unsigned long code) {
+  switch(code) {
+    case 0xE619FF00: setColor(255, 255, 255); break; // Branco
+    case 0xBA45FF00: setColor(255, 0, 0); break; // Vermelho
+    case 0xB946FF00: setColor(0, 255, 0); break; // Verde
+    case 0xB847FF00: setColor(0, 0, 255); break; // Azul
+    case 0xBB44FF00: setColor(255, 255, 0); break; // Amarelo
+    case 0xBF40FF00: setColor(0, 255, 255); break; // Ciano
+    case 0xBC43FF00: setColor(255, 0, 255); break; // Magenta
+    case 0xF807FF00: setColor(128, 0, 128); break; // Roxo
+    case 0xEA15FF00: setColor(255, 165, 0); break; // Laranja
+    case 0xF609FF00: setColor(128, 128, 128); break; // Cinza
+  }
+}
+
+void setColor(uint8_t red, uint8_t green, uint8_t blue) {
+  for (int i = 0; i < strip.numPixels(); i++) {
+    strip.setPixelColor(i, strip.Color(red, green, blue));
+  }
+}
+
+void animateRight() {
+  for (int i = 0; i < NUM_LEDS; i++) {
+    if (!animacaoAtiva) break;  // Para a animação se desativada
+    strip.setPixelColor(i, strip.Color(255, 255, 255));  // Acende o LED na cor branca
+    strip.show();
+    delay(20);
+    strip.setPixelColor(i, strip.Color(0, 0, 0));  // Desliga o LED após movimento
+  }
+}
+
+// Animação movendo-se para a esquerda
+void animateLeft() {
+  for (int i = NUM_LEDS - 1; i >= 0; i--) {
+    if (!animacaoAtiva) break;  // Para a animação se desativada
+    strip.setPixelColor(i, strip.Color(255, 255, 255));  // Acende o LED na cor branca
+    strip.show();
+    delay(20);
+    strip.setPixelColor(i, strip.Color(0, 0, 0));  // Desliga o LED após movimento
+  }
+}
+
+// Animação de pulsação (fade in e fade out)
+void pulsatingColor(uint8_t red, uint8_t green, uint8_t blue) {
+  int numPulsations = 5; // Define o número de pulsações
+  for (int pulse = 0; pulse < numPulsations; pulse++) {
+    // Aumenta a intensidade da luz
+    for (int j = 0; j < 256; j += 15) { // Controla a velocidade da pulsação aumentando
+      if (!animacaoAtiva) return; // Saída imediata se a animação foi desativada
+      for (int i = 0; i < strip.numPixels(); i++) {
+        strip.setPixelColor(i, strip.Color(red * j / 255, green * j / 255, blue * j / 255));
+      }
+      strip.show();
+      delay(30); // Aumenta o tempo de delay para uma pulsação mais lenta
+    }
+    // Diminui a intensidade da luz
+    for (int j = 255; j >= 0; j -= 15) { // Controla a velocidade da pulsação diminuindo
+      if (!animacaoAtiva) return; // Saída imediata se a animação foi desativada
+      for (int i = 0; i < strip.numPixels(); i++) {
+        strip.setPixelColor(i, strip.Color(red * j / 255, green * j / 255, blue * j / 255));
+      }
+      strip.show();
+      delay(30); // Aumenta o tempo de delay para uma pulsação mais lenta
+    }
+  }
+}
+
+// Animação de ciclo de arco-íris
+void rainbowCycle(int wait) {
+  uint16_t i, j;
+  for (j = 0; j < 256 * 5 && animacaoAtiva; j++) {  // 5 ciclos de todas as cores na roda
+    for (i = 0; i < strip.numPixels(); i++) {
+      strip.setPixelColor(i, Wheel(((i * 256 / strip.numPixels()) + j) & 255));
+    }
+    strip.show();
+    delay(wait);
+  }
+}
+
+// Gera uma cor baseada na posição da roda de cores
+uint32_t Wheel(byte WheelPos) {
+  WheelPos = 255 - WheelPos;
+  if (WheelPos < 85) {
+    return strip.Color(255 - WheelPos * 3, 0, WheelPos * 3);
+  } else if (WheelPos < 170) {
+    WheelPos -= 85;
+    return strip.Color(0, WheelPos * 3, 255 - WheelPos * 3);
+  } else {
+    WheelPos -= 170;
+    return strip.Color(WheelPos * 3, 255 - WheelPos * 3, 0);
+  }
+}
+
+// Alternância de cores em blocos
+void alternateColors(uint8_t red1, uint8_t green1, uint8_t blue1, uint8_t red2, uint8_t green2, uint8_t blue2, int wait) {
+  bool toggle = true;
+  for (int i = 0; i < strip.numPixels(); i++) {
+    if (!animacaoAtiva) break;  // Para a animação se desativada
+    strip.setPixelColor(i, toggle ? strip.Color(red1, green1, blue1) : strip.Color(red2, green2, blue2));
+    toggle = !toggle;
+  }
+  strip.show();
+  delay(wait);
+}
+

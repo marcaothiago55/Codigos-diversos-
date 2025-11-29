@@ -1,0 +1,123 @@
+#include <Servo.h> // Inclui a biblioteca Servo para controlar os servos
+#include <U8g2lib.h> // Inclui a biblioteca U8g2 para o display OLED
+
+#define BUZZER_PIN 12 // Pino onde está conectado o buzzer
+
+int cm = 0; // Variável para armazenar a distância medida pelo sensor ultrassônico
+
+// Função para medir a distância com o sensor ultrassônico
+long readUltrasonicDistance(int triggerPin, int echoPin) {
+  pinMode(triggerPin, OUTPUT);
+  digitalWrite(triggerPin, LOW);
+  delayMicroseconds(2);
+  digitalWrite(triggerPin, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(triggerPin, LOW);
+  pinMode(echoPin, INPUT);
+  return pulseIn(echoPin, HIGH);
+}
+
+// Declaração de objetos do tipo Servo para controlar os servos
+Servo servo1;
+Servo servo2;
+Servo servo3;
+
+// Criação de um objeto U8g2 para controlar o display OLED
+U8G2_SSD1306_128X64_NONAME_1_HW_I2C u8g2(U8G2_R0, /* reset=*/ U8X8_PIN_NONE);
+
+void buzz() {
+  // Sirene com som crescente e decrescente
+  for (int i = 1000; i <= 2000; i += 100) {
+    tone(BUZZER_PIN, i); // Emite um tom com frequência 'i' Hz
+    delay(50); // Mantém o tom por 50ms
+  }
+  for (int i = 2000; i >= 1000; i -= 100) {
+    tone(BUZZER_PIN, i); // Emite um tom com frequência 'i' Hz
+    delay(50); // Mantém o tom por 50ms
+  }
+  noTone(BUZZER_PIN); // Desliga o buzzer
+}
+
+// Função para atualizar o display OLED com "BATATINHA" e a distância medida em centímetros
+void updateDisplay(const char *line1, int distanceCm) {
+  u8g2.firstPage();
+  do {
+    u8g2.clearBuffer();
+    u8g2.setCursor(0, 30);
+    u8g2.print(line1);
+    u8g2.setCursor(0, 60);
+    u8g2.print("Distancia: ");
+    u8g2.print(distanceCm); // Exibe a distância em centímetros
+    u8g2.print(" cm");
+  } while (u8g2.nextPage());
+}
+
+// Função para mover os servos suavemente e sincronizadamente
+void moveServosSmoothly(int targetAngle) {
+  int currentAngle1 = servo1.read(); // Lê a posição atual do servo1
+  int currentAngle2 = servo2.read(); // Lê a posição atual do servo2
+  int currentAngle3 = servo3.read(); // Lê a posição atual do servo3
+  int step = 1; // Define o incremento de passos para um movimento mais fluido
+  int delayInterval = 30; // Define o intervalo de atraso entre os passos, aumentando para movimento mais lento
+
+  // Encontra o maior ângulo de movimento necessário
+  int maxDelta = max(abs(currentAngle1 - targetAngle), max(abs(currentAngle2 - targetAngle), abs(currentAngle3 - targetAngle)));
+
+  for (int i = 0; i <= maxDelta; i += step) {
+    if (currentAngle1 < targetAngle) {
+      servo1.write(min(currentAngle1 + i, targetAngle));
+    } else if (currentAngle1 > targetAngle) {
+      servo1.write(max(currentAngle1 - i, targetAngle));
+    }
+
+    if (currentAngle2 < targetAngle) {
+      servo2.write(min(currentAngle2 + i, targetAngle));
+    } else if (currentAngle2 > targetAngle) {
+      servo2.write(max(currentAngle2 - i, targetAngle));
+    }
+
+    if (currentAngle3 < targetAngle) {
+      servo3.write(min(currentAngle3 + i, targetAngle));
+    } else if (currentAngle3 > targetAngle) {
+      servo3.write(max(currentAngle3 - i, targetAngle));
+    }
+
+    delay(delayInterval); // Aguarda um curto período
+  }
+}
+
+void setup() {
+  Serial.begin(9600); // Inicializa a comunicação serial
+
+  servo1.attach(9); // Conecta o servo1 ao pino 9
+  servo2.attach(10); // Conecta o servo2 ao pino 10
+  servo3.attach(11); // Conecta o servo3 ao pino 11
+
+  pinMode(BUZZER_PIN, OUTPUT); // Configura o pino do buzzer como saída
+
+  u8g2.begin(); // Inicializa o display OLED
+  u8g2.enableUTF8Print(); // Ativa a impressão de texto UTF-8
+  u8g2.setFont(u8g2_font_ncenB14_tr); // Define a fonte do display
+}
+
+void loop() {
+  cm = 0.01723 * readUltrasonicDistance(5, 6); // Mede a distância com o sensor ultrassônico usando as portas 5 e 6
+
+  Serial.print(cm); // Exibe a distância no monitor serial
+  Serial.println(" cm");
+
+  // Atualiza o display com "BATATINHA" e a distância medida em centímetros
+  updateDisplay("BATATINHA", cm);
+
+  if (cm <= 60) { // Verifica se a distância é menor ou igual a 60 cm
+    // Move os três servos para uma posição específica (90 graus) suavemente
+    moveServosSmoothly(90);
+    
+    // Aciona a sirene no buzzer
+    buzz();
+  } else {
+    // Move os três servos de volta para a posição inicial (0 graus) suavemente
+    moveServosSmoothly(0);
+  }
+  delay(100); // Pequeno atraso para evitar leituras rápidas do sensor
+}

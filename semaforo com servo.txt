@@ -1,0 +1,87 @@
+#include <Servo.h>  // Biblioteca para controlar o servo motor
+
+// Definição dos pinos
+const int ledVerde = 7;      // Porta 7 para o LED Verde
+const int ledAmarelo = 6;    // Porta 6 para o LED Amarelo
+const int ledVermelho = 5;   // Porta 5 para o LED Vermelho
+const int botao = 4;         // Porta 4 para o botão
+const int pinoServo = 9;     // Porta 9 para o Servo
+
+Servo cancela;  // Criação do objeto Servo
+
+// Variáveis para controlar o estado do semáforo e do botão
+bool cicloAtivo = false;
+bool estadoBotaoAnterior = HIGH; // O botão está inicialmente não pressionado (HIGH por causa do PULLUP)
+
+void setup() {
+  // Configurar os pinos como saída para os LEDs e entrada para o botão
+  pinMode(ledVerde, OUTPUT);
+  pinMode(ledAmarelo, OUTPUT);
+  pinMode(ledVermelho, OUTPUT);
+  pinMode(botao, INPUT_PULLUP);  // Ativa o resistor PULLUP interno
+
+  // Associar o servo motor ao pino 9
+  cancela.attach(pinoServo);
+
+  // Iniciar com o LED verde aceso e os outros apagados
+  digitalWrite(ledVerde, HIGH);
+  digitalWrite(ledAmarelo, LOW);
+  digitalWrite(ledVermelho, LOW);
+
+  // Posição inicial do servo (cancela levantada)
+  cancela.write(90);  // Servo a 90 graus (cancela levantada)
+}
+
+void loop() {
+  // Ler o estado atual do botão
+  bool estadoBotaoAtual = digitalRead(botao);
+
+  // Verificar se o botão foi pressionado (mudança de HIGH para LOW)
+  if (estadoBotaoAnterior == HIGH && estadoBotaoAtual == LOW) {
+    // Iniciar o ciclo do semáforo ao pressionar o botão
+    cicloAtivo = true;
+  }
+
+  // Executar o ciclo se o botão foi pressionado
+  if (cicloAtivo) {
+    // Apagar o LED verde
+    digitalWrite(ledVerde, LOW);
+
+    // Acender o LED amarelo por 5 segundos
+    digitalWrite(ledAmarelo, HIGH);
+    delay(5000);
+
+    // Piscar o LED amarelo 3 vezes
+    for (int i = 0; i < 3; i++) {
+      digitalWrite(ledAmarelo, LOW);
+      delay(500);
+      digitalWrite(ledAmarelo, HIGH);
+      delay(500);
+    }
+
+    // Apagar o LED amarelo
+    digitalWrite(ledAmarelo, LOW);
+
+    // Acender o LED vermelho por 5 segundos
+    digitalWrite(ledVermelho, HIGH);
+
+    // Mover o servo para 0 graus (baixar a cancela para o outro lado)
+    cancela.write(0);  
+    delay(5000);
+
+    // Apagar o LED vermelho
+    digitalWrite(ledVermelho, LOW);
+
+    // Mover o servo de volta para 90 graus (levantar a cancela para o outro lado)
+    cancela.write(90);  
+
+    // Voltar o LED verde
+    digitalWrite(ledVerde, HIGH);
+
+    // Desativar o ciclo até o botão ser pressionado novamente
+    cicloAtivo = false;
+  }
+
+  // Atualizar o estado anterior do botão
+  estadoBotaoAnterior = estadoBotaoAtual;
+}

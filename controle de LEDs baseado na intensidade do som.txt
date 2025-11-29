@@ -1,0 +1,91 @@
+// Descrição: Programa para controle de LEDs baseado na intensidade do som
+const char* autor   = "Thiago"; // Autor do programa
+const char* revisao = "V.0.1";  // Número da revisão
+const char* data    = "01/11/2023"; // Data de criação
+
+// Definição pinos LEDs
+int pinoled_1 = 2;  // Pino para o primeiro LED
+int pinoled_2 = 3;  // Pino para o segundo LED
+int pinoled_3 = 4;  // Pino para o terceiro LED
+int pinoled_4 = 5;  // Pino para o quarto LED
+int pinoled_5 = 6;  // Pino para o quinto LED
+
+// Definição pinos sensor
+int pino_analogico = A5;  // Pino para o sensor analógico
+int pino_digital = 7;     // Pino para o sensor digital
+
+int valor_A0 = 0;  // Variável para armazenar o valor lido pelo sensor analógico
+int valor_D = 0;   // Variável para armazenar o valor lido pelo sensor digital
+
+// Declaração de funções
+void acenderLeds(int indice);  // Função para acender LEDs até o índice indicado
+void apagarLeds();  // Função para apagar todos os LEDs
+
+void setup()
+{
+  Serial.begin(9600);
+  // Define pinos LED como saída
+  pinMode(pinoled_1, OUTPUT);
+  pinMode(pinoled_2, OUTPUT);
+  pinMode(pinoled_3, OUTPUT);
+  pinMode(pinoled_4, OUTPUT);
+  pinMode(pinoled_5, OUTPUT);
+  // Define pinos sensor como entrada
+  pinMode(pino_analogico, INPUT);
+  pinMode(pino_digital, INPUT);
+}
+
+void loop()
+{
+  valor_A0 = analogRead(pino_analogico);
+  valor_D = digitalRead(pino_digital);
+  Serial.print("Saída A0: ");
+  Serial.print(valor_A0);
+  Serial.print(" Saída D0: ");
+  Serial.println(valor_D);
+
+  // Acende LEDs baseado na intensidade do som
+  if (valor_A0 > 20 && valor_A0 < 300)
+  {
+    acenderLeds(5);
+  }
+  else if (valor_A0 >= 300 && valor_A0 < 700)
+  {
+    acenderLeds(4);
+  }
+  else if (valor_A0 >= 700 && valor_A0 < 1000)
+  {
+    acenderLeds(3);
+  }
+  else if (valor_A0 >= 1000 && valor_A0 < 1500)
+  {
+    acenderLeds(2);
+  }
+  else if (valor_A0 >= 1500)
+  {
+    acenderLeds(1);
+  }
+
+  delay(25);
+  // Apaga todos os LEDs
+  apagarLeds();
+}
+
+// Função para acender LEDs até o índice indicado
+void acenderLeds(int indice)
+{
+  for (int i = 1; i <= indice; i++)
+  {
+    digitalWrite(i + 1, HIGH);
+  }
+}
+
+// Função para apagar todos os LEDs
+void apagarLeds()
+{
+  digitalWrite(pinoled_1, LOW);
+  digitalWrite(pinoled_2, LOW);
+  digitalWrite(pinoled_3, LOW);
+  digitalWrite(pinoled_4, LOW);
+  digitalWrite(pinoled_5, LOW);
+}
